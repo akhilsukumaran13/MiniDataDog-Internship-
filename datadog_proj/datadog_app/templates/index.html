@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini DataDog Analytics Dashboard</title>
+    <!-- Google Fonts for clean typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="glow-effect"></div>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header>
+            <div class="brand">
+                <span class="logo-icon">📡</span>
+                <div class="brand-text">
+                    <h1>Mini DataDog</h1>
+                    <span class="status-badge"><span class="pulse-dot"></span> Live Log Monitoring</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="fetchAnalyticsData()">
+                    <span class="btn-icon">🔄</span> Refresh
+                </button>
+                <button class="btn btn-warning" onclick="flushQueue()">
+                    <span class="btn-icon">⚡</span> Flush Redis Queue
+                </button>
+            </div>
+        </header>
+
+        <!-- Toast Notification Area -->
+        <div id="toast" class="toast hidden"></div>
+
+        <!-- Metrics Cards -->
+        <div class="metrics-grid">
+            <div class="card metric-card total-logs">
+                <div class="metric-info">
+                    <h3>Total Logs</h3>
+                    <p id="total-logs-counter">{{ total_logs_counter }}</p>
+                </div>
+                <div class="metric-bg-icon">📊</div>
+            </div>
+            <div class="card metric-card info-logs">
+                <div class="metric-info">
+                    <h3>Info</h3>
+                    <p id="info-logs-counter">{{ info_logs_counter }}</p>
+                </div>
+                <div class="metric-bg-icon">ℹ️</div>
+            </div>
+            <div class="card metric-card warning-logs">
+                <div class="metric-info">
+                    <h3>Warning</h3>
+                    <p id="warning-logs-counter">{{ warning_logs_counter }}</p>
+                </div>
+                <div class="metric-bg-icon">⚠️</div>
+            </div>
+            <div class="card metric-card error-logs">
+                <div class="metric-info">
+                    <h3>Error</h3>
+                    <p id="error-logs-counter">{{ error_logs_counter }}</p>
+                </div>
+                <div class="metric-bg-icon">🚨</div>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="workspace-grid">
+            <!-- Left Side: Chart & Logs Feed -->
+            <div class="workspace-left">
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h2>Severity Distribution</h2>
+                        <span class="card-subtitle">Real-time breakdown of logged events</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="analyticsChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card logs-feed-card">
+                    <div class="card-header">
+                        <h2>Recent Logs Stream</h2>
+                        <span class="card-subtitle">Latest records parsed from the DB</span>
+                    </div>
+                    <div id="logs-feed" class="logs-feed-container">
+                        <div class="empty-feed-state">
+                            No logs processed yet. Send some logs to see them here!
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side: Ingestion & Simulation -->
+            <div class="workspace-right">
+                <!-- Ingestion Form -->
+                <div class="card form-card">
+                    <div class="card-header">
+                        <h2>Ingest Custom Log</h2>
+                        <span class="card-subtitle">Inject a structured log payload</span>
+                    </div>
+                    <form id="ingest-form" onsubmit="handleFormSubmit(event)">
+                        <div class="form-group">
+                            <label for="service_name">Service Name</label>
+                            <input type="text" id="service_name" placeholder="e.g. auth-service, payment-gateway"
+                                required>
+                        </div>
+                        <div class="form-group">
+                            <label for="log_level">Log Level</label>
+                            <select id="log_level" required>
+                                <option value="INFO" selected>INFO</option>
+                                <option value="WARNING">WARNING</option>
+                                <option value="ERROR">ERROR</option>
+                                <option value="DEBUG">DEBUG</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="message">Log Message</label>
+                            <textarea id="message" rows="3" placeholder="Describe the system event details..."
+                                required></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="metadata">Metadata (JSON format)</label>
+                            <textarea id="metadata" rows="2"
+                                placeholder='{"user_id": 42, "ip": "192.168.1.1"}'></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            📤 Ship Log to Redis Queue
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Simulation Tools -->
+                <div class="card simulation-card">
+                    <div class="card-header">
+                        <h2>Log Simulator</h2>
+                        <span class="card-subtitle">Quick-generate randomized logs</span>
+                    </div>
+                    <div class="simulation-actions">
+                        <button class="btn btn-sim btn-sim-info" onclick="simulateLog('INFO')">
+                            <span>🟢 Ingest MOCK INFO</span>
+                        </button>
+                        <button class="btn btn-sim btn-sim-warning" onclick="simulateLog('WARNING')">
+                            <span>🟡 Ingest MOCK WARNING</span>
+                        </button>
+                        <button class="btn btn-sim btn-sim-error" onclick="simulateLog('ERROR')">
+                            <span>🔴 Ingest MOCK ERROR</span>
+                        </button>
+                    </div>
+                    <div class="sim-notice">
+                        <strong>Note:</strong> Logs are posted directly to Redis. Click <strong>Flush Redis
+                            Queue</strong> to sync the Redis memory queue with SQLite DB.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
